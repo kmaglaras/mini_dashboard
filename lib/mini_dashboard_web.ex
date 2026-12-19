@@ -17,7 +17,7 @@ defmodule MiniDashboardWeb do
   those modules here.
   """
 
-  def static_paths, do: ~w(assets fonts images favicon.ico robots.txt)
+  def static_paths, do: ~w(assets fonts images favicon.ico robots.txt check.png cancel.png)
 
   def router do
     quote do
