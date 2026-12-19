@@ -5,13 +5,15 @@ defmodule MiniDashboardWeb.DashboardLive do
 
   @impl true
   def mount(_params, _session, socket) do
-    records = Patients.list_records()
+    {records, report} = Patients.load()
 
     {:ok,
      socket
      |> assign(:page_title, "Dashboard")
      |> assign(:summary, Patients.summary(records))
-     |> stream(:records, records)}
+     |> assign(:validation, Map.delete(report, :issues))
+     |> stream(:records, records)
+     |> stream(:issues, report.issues)}
   end
 
   @impl true
@@ -50,6 +52,8 @@ defmodule MiniDashboardWeb.DashboardLive do
             note="of blood leaving the heart per beat"
           />
         </div>
+
+        <.validation_panel validation={@validation} issues={@streams.issues} />
 
         <div class="overflow-hidden rounded-box border border-base-300 bg-base-100">
           <div class="border-b border-base-300 px-5 py-4">
@@ -106,6 +110,118 @@ defmodule MiniDashboardWeb.DashboardLive do
     </div>
     """
   end
+
+  attr :validation, :map, required: true
+  attr :issues, :any, required: true
+
+  defp validation_panel(assigns) do
+    ~H"""
+    <div
+      id="validation"
+      class="overflow-hidden rounded-box border border-base-300 bg-base-100"
+    >
+      <div class="flex flex-wrap items-start justify-between gap-4 border-b border-base-300 px-5 py-4">
+        <div>
+          <h2 class="font-semibold">Data validation</h2>
+          <p class="text-sm text-base-content/60">
+            Every row is checked before it reaches the dashboard. Rows that fail are left out.
+          </p>
+        </div>
+        <span
+          id="validation-status"
+          class={[
+            "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-medium",
+            if(validation_ok?(@validation),
+              do: "bg-success/10 text-success",
+              else: "bg-warning/20 text-base-content"
+            )
+          ]}
+        >
+          <%= cond do %>
+            <% @validation.error -> %>
+              <.icon name="hero-x-circle-mini" class="size-4" /> Dataset could not be loaded
+            <% validation_ok?(@validation) -> %>
+              <.icon name="hero-check-circle-mini" class="size-4" />
+              All {@validation.rows_read} rows passed
+            <% true -> %>
+              <.icon name="hero-exclamation-triangle-mini" class="size-4" />
+              {@validation.rows_rejected} of {@validation.rows_read} rows rejected
+          <% end %>
+        </span>
+      </div>
+
+      <div :if={@validation.error} id="validation-error" class="px-5 py-4 text-sm text-error">
+        {@validation.error}
+      </div>
+
+      <dl class="grid grid-cols-3 divide-x divide-base-300 border-b border-base-300 text-center">
+        <div class="px-4 py-3">
+          <dt class="text-xs text-base-content/60">Rows read</dt>
+          <dd id="validation-read" class="text-xl font-semibold tabular-nums">
+            {@validation.rows_read}
+          </dd>
+        </div>
+        <div class="px-4 py-3">
+          <dt class="text-xs text-base-content/60">Accepted</dt>
+          <dd id="validation-valid" class="text-xl font-semibold tabular-nums">
+            {@validation.rows_valid}
+          </dd>
+        </div>
+        <div class="px-4 py-3">
+          <dt class="text-xs text-base-content/60">Rejected</dt>
+          <dd id="validation-rejected" class="text-xl font-semibold tabular-nums">
+            {@validation.rows_rejected}
+          </dd>
+        </div>
+      </dl>
+
+      <div id="validation-checks" class="border-b border-base-300 px-5 py-3 text-sm">
+        <p class="font-medium text-base-content/80">
+          Checks performed ({length(@validation.checks)})
+        </p>
+        <ul class="mt-2 space-y-1">
+          <li :for={check <- @validation.checks} class="flex items-start gap-2 text-base-content/70">
+            <.icon name="hero-check-mini" class="mt-0.5 size-4 shrink-0 text-success" />
+            {check}
+          </li>
+        </ul>
+      </div>
+
+      <div class="overflow-x-auto text-sm">
+        <table class="w-full">
+          <thead class="text-left text-xs text-base-content/60">
+            <tr>
+              <th class="px-5 py-2 font-medium">CSV line</th>
+              <th class="px-5 py-2 font-medium">Column</th>
+              <th class="px-5 py-2 font-medium">Value</th>
+              <th class="px-5 py-2 font-medium">Problem</th>
+            </tr>
+          </thead>
+          <tbody id="validation-issues" phx-update="stream">
+            <tr class="hidden only:table-row">
+              <td colspan="4" class="px-5 py-4 text-center text-base-content/50">
+                No problems found.
+              </td>
+            </tr>
+            <tr
+              :for={{id, issue} <- @issues}
+              id={id}
+              class="border-t border-base-300 tabular-nums"
+            >
+              <td class="px-5 py-2">{issue.line}</td>
+              <td class="px-5 py-2 font-mono text-xs">{issue.column || "—"}</td>
+              <td class="px-5 py-2 font-mono text-xs">{issue.value || "—"}</td>
+              <td class="px-5 py-2">{issue.message}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    """
+  end
+
+  defp validation_ok?(validation),
+    do: is_nil(validation.error) and validation.rows_rejected == 0
 
   defp yes_no(true), do: "Yes"
   defp yes_no(false), do: "No"

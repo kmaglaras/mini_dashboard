@@ -1,19 +1,23 @@
 defmodule MiniDashboard.Patients do
   @moduledoc """
-  Loads the heart failure clinical records from `priv/data/dataset.csv`.
+  Loads and validates the heart failure clinical records from `priv/data/dataset.csv`.
   """
 
-  alias MiniDashboard.Patients.Record
+  alias MiniDashboard.Patients.{Record, Validator}
 
   @doc """
-  Returns every patient record from the dataset, in file order.
+  Reads the dataset, validates every row and returns the valid records
+  together with a validation report.
+
+  Rows that fail validation are left out of `:records` and described in
+  `report.issues`, one issue per problem. Each issue's `:line` is the line
+  number in the CSV file (the header is line 1).
   """
-  def list_records do
-    dataset_path()
-    |> File.stream!()
-    |> CSV.decode!(headers: true)
-    |> Stream.with_index(1)
-    |> Enum.map(fn {row, id} -> to_record(row, id) end)
+  def load(path \\ dataset_path()) do
+    case read_rows(path) do
+      {:ok, header, rows} -> validate(header, rows)
+      {:error, message} -> failed_report(message)
+    end
   end
 
   @doc """
@@ -35,35 +39,115 @@ defmodule MiniDashboard.Patients do
 
   defp dataset_path, do: Application.app_dir(:mini_dashboard, "priv/data/dataset.csv")
 
-  defp to_record(row, id) do
-    %Record{
-      id: id,
-      age: number(row["age"]),
-      anaemia: flag(row["anaemia"]),
-      creatinine_phosphokinase: number(row["creatinine_phosphokinase"]),
-      diabetes: flag(row["diabetes"]),
-      ejection_fraction: number(row["ejection_fraction"]),
-      high_blood_pressure: flag(row["high_blood_pressure"]),
-      platelets: number(row["platelets"]),
-      serum_creatinine: number(row["serum_creatinine"]),
-      serum_sodium: number(row["serum_sodium"]),
-      sex: if(row["sex"] == "1", do: :male, else: :female),
-      smoking: flag(row["smoking"]),
-      time: number(row["time"]),
-      death_event: flag(row["DEATH_EVENT"])
+  defp read_rows(path) do
+    if File.exists?(path) do
+      path
+      |> File.stream!()
+      |> CSV.decode()
+      |> Enum.to_list()
+      |> case do
+        [] -> {:error, "The dataset file is empty."}
+        [{:ok, header} | rows] -> {:ok, header, rows}
+        [{:error, message} | _] -> {:error, "Could not read the header: #{message}"}
+      end
+    else
+      {:error, "The dataset file was not found."}
+    end
+  end
+
+  defp validate(header, rows) do
+    header = Enum.map(header, &String.trim/1)
+
+    {records, issues, _seen} =
+      rows
+      |> Enum.with_index(2)
+      |> Enum.reduce({[], [], MapSet.new()}, fn {row, line}, acc ->
+        check_row(row, line, header, acc)
+      end)
+
+    records = Enum.reverse(records)
+    issues = issues |> Enum.reverse() |> number_issues()
+
+    {records, report(length(rows), records, issues)}
+  end
+
+  defp check_row({:error, message}, line, _header, {records, issues, seen}) do
+    {records, [issue(line, nil, nil, message) | issues], seen}
+  end
+
+  defp check_row({:ok, values}, line, header, {records, issues, seen}) do
+    cond do
+      length(values) != length(header) ->
+        message = "has #{length(values)} values, expected #{length(header)}"
+        {records, [issue(line, nil, nil, message) | issues], seen}
+
+      MapSet.member?(seen, values) ->
+        {records, [issue(line, nil, nil, "duplicate of an earlier row") | issues], seen}
+
+      true ->
+        row = header |> Enum.zip(values) |> Map.new()
+
+        case Validator.validate_row(row) do
+          {:ok, parsed} ->
+            record = to_record(parsed, length(records) + 1)
+            {[record | records], issues, MapSet.put(seen, values)}
+
+          {:error, problems} ->
+            new_issues = Enum.map(problems, &issue(line, &1.column, &1.value, &1.message))
+            {records, Enum.reverse(new_issues) ++ issues, MapSet.put(seen, values)}
+        end
+    end
+  end
+
+  defp issue(line, column, value, message),
+    do: %{line: line, column: column, value: value, message: message}
+
+  defp number_issues(issues) do
+    issues
+    |> Enum.with_index(1)
+    |> Enum.map(fn {issue, n} -> Map.put(issue, :id, "issue-#{n}") end)
+  end
+
+  defp report(rows_read, records, issues) do
+    %{
+      rows_read: rows_read,
+      rows_valid: length(records),
+      rows_rejected: rows_read - length(records),
+      issues: issues,
+      error: nil,
+      checks: Validator.checks()
     }
   end
 
-  defp flag("1"), do: true
-  defp flag("0"), do: false
+  defp failed_report(message) do
+    {[],
+     %{
+       rows_read: 0,
+       rows_valid: 0,
+       rows_rejected: 0,
+       issues: [],
+       error: message,
+       checks: Validator.checks()
+     }}
+  end
 
-  # Whole numbers stay integers; values like "60.667" become floats.
-  defp number(value) do
-    if String.contains?(value, ".") do
-      String.to_float(value)
-    else
-      String.to_integer(value)
-    end
+  defp to_record(row, id) do
+    %Record{
+      id: id,
+      age: row["age"],
+      anaemia: row["anaemia"],
+      creatinine_phosphokinase: row["creatinine_phosphokinase"],
+      diabetes: row["diabetes"],
+      ejection_fraction: row["ejection_fraction"],
+      high_blood_pressure: row["high_blood_pressure"],
+      platelets: row["platelets"],
+      serum_creatinine: row["serum_creatinine"],
+      serum_sodium: row["serum_sodium"],
+      sex: if(row["sex"], do: :male, else: :female),
+      smoking: row["smoking"],
+      time: row["time"],
+      death_event: row["DEATH_EVENT"]
+    }
   end
 
   defp median([]), do: nil
