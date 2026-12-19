@@ -37,7 +37,8 @@ defmodule MiniDashboard.Patients do
     }
   end
 
-  defp dataset_path, do: Application.app_dir(:mini_dashboard, "priv/data/dataset.csv")
+  @doc "Where the dataset CSV file lives."
+  def dataset_path, do: Application.app_dir(:mini_dashboard, "priv/data/dataset.csv")
 
   defp read_rows(path) do
     if File.exists?(path) do

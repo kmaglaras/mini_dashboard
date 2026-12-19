@@ -18,6 +18,7 @@ defmodule MiniDashboardWeb.Router do
     pipe_through :browser
 
     live "/", DashboardLive, :index
+    get "/dataset/download", DatasetController, :download
   end
 
   # Other scopes may use custom stacks.
