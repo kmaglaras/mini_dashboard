@@ -1,42 +1,27 @@
 defmodule MiniDashboardWeb.Layouts do
   @moduledoc """
-  This module holds layouts and related functionality
-  used by your application.
+  This module holds layouts and related functionality.
   """
   use MiniDashboardWeb, :html
 
-  # Embed all files in layouts/* within this module.
-  # The default root.html.heex file contains the HTML
-  # skeleton of your application, namely HTML headers
-  # and other static content.
-  embed_templates "layouts/*"
+  embed_templates("layouts/*")
 
   @doc """
-  Renders your app layout.
-
-  This function is typically invoked from every template,
-  and it often contains your application menu, sidebar,
-  or similar.
-
-  ## Examples
-
-      <Layouts.app flash={@flash}>
-        <h1>Content</h1>
-      </Layouts.app>
-
+  Renders app layout.
   """
-  attr :flash, :map, required: true, doc: "the map of flash messages"
+  attr(:flash, :map, required: true, doc: "the map of flash messages")
 
-  attr :current_scope, :map,
+  attr(:current_scope, :map,
     default: nil,
     doc: "the current [scope](https://hexdocs.pm/phoenix/scopes.html)"
+  )
 
-  slot :inner_block, required: true
+  slot(:inner_block, required: true)
 
   def app(assigns) do
     ~H"""
-    <header class="sticky top-0 z-10 border-b border-base-300 bg-base-100/80 backdrop-blur">
-      <div class="mx-auto flex max-w-7xl items-center px-4 py-3 sm:px-6 lg:px-8">
+    <header class="sticky top-0 z-10 border-b border-base-300 bg-base-100/80 px-4 backdrop-blur sm:px-6 lg:px-8">
+      <div class="mx-auto flex max-w-7xl items-center py-3">
         <.link
           navigate={~p"/"}
           id="brand"
@@ -45,7 +30,7 @@ defmodule MiniDashboardWeb.Layouts do
           <span class="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-content shadow-sm transition-transform duration-200 group-hover:scale-105">
             <.icon name="hero-chart-bar-square" class="size-5" />
           </span>
-          MiniDashboard
+          Mini Dashboard
         </.link>
       </div>
     </header>
@@ -63,12 +48,9 @@ defmodule MiniDashboardWeb.Layouts do
   @doc """
   Shows the flash group with standard titles and content.
 
-  ## Examples
-
-      <.flash_group flash={@flash} />
   """
-  attr :flash, :map, required: true, doc: "the map of flash messages"
-  attr :id, :string, default: "flash-group", doc: "the optional id of flash container"
+  attr(:flash, :map, required: true, doc: "the map of flash messages")
+  attr(:id, :string, default: "flash-group", doc: "the optional id of flash container")
 
   def flash_group(assigns) do
     ~H"""
