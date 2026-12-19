@@ -35,3 +35,9 @@ mini_dashboard-*.tar
 npm-debug.log
 /assets/node_modules/
 
+
+# Local environment secrets
+.env
+
+# Personal Notes file
+info.md
