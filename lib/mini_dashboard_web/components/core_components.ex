@@ -169,7 +169,7 @@ defmodule MiniDashboardWeb.CoreComponents do
   attr :type, :string,
     default: "text",
     values: ~w(checkbox color date datetime-local email file month number password
-               search select tel text textarea time url week hidden)
+               range search select tel text textarea time url week hidden)
 
   attr :field, Phoenix.HTML.FormField,
     doc: "a form field struct retrieved from the form, for example: @form[:email]"
@@ -347,6 +347,11 @@ defmodule MiniDashboardWeb.CoreComponents do
   attr :rows, :list, required: true
   attr :row_id, :any, default: nil, doc: "the function for generating the row id"
   attr :row_click, :any, default: nil, doc: "the function for handling phx-click on each row"
+  attr :row_class, :any, default: nil, doc: "the function for generating each row's CSS class"
+
+  attr :zebra, :boolean,
+    default: true,
+    doc: "stripe every other row (turn off when using row_class)"
 
   attr :row_item, :any,
     default: &Function.identity/1,
@@ -354,6 +359,8 @@ defmodule MiniDashboardWeb.CoreComponents do
 
   slot :col, required: true do
     attr :label, :string
+    attr :label2, :string, doc: "optional second header line"
+    attr :unit, :string, doc: "optional unit, shown muted on the second header line"
   end
 
   slot :action, doc: "the slot for showing user actions in the last table column"
@@ -365,17 +372,23 @@ defmodule MiniDashboardWeb.CoreComponents do
       end
 
     ~H"""
-    <table class="table table-zebra">
+    <table class={["table", @zebra && "table-zebra"]}>
       <thead>
         <tr>
-          <th :for={col <- @col}>{col[:label]}</th>
+          <th :for={col <- @col} class="whitespace-nowrap align-bottom leading-tight">
+            {col[:label]}
+            <span :if={col[:label2] || col[:unit]} class="block">
+              {col[:label2]}
+              <span :if={col[:unit]} class="font-normal text-base-content/50">{col[:unit]}</span>
+            </span>
+          </th>
           <th :if={@action != []}>
             <span class="sr-only">Actions</span>
           </th>
         </tr>
       </thead>
       <tbody id={@id} phx-update={is_struct(@rows, Phoenix.LiveView.LiveStream) && "stream"}>
-        <tr :for={row <- @rows} id={@row_id && @row_id.(row)}>
+        <tr :for={row <- @rows} id={@row_id && @row_id.(row)} class={@row_class && @row_class.(row)}>
           <td
             :for={col <- @col}
             phx-click={@row_click && @row_click.(row)}
