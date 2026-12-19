@@ -31,36 +31,61 @@ defmodule MiniDashboardWeb.DashboardLive do
           </p>
         </div>
 
-        <div id="summary" class="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          <.stat_tile id="stat-patients" label="Patients" value={@summary.patients} />
-          <.stat_tile
-            id="stat-deaths"
-            label="Deaths during follow-up"
-            value={@summary.deaths}
-            note={"#{format_number(@summary.mortality_pct, 1)}% of patients"}
-          />
-          <.stat_tile
-            id="stat-age"
-            label="Median age"
-            value={format_number(@summary.median_age)}
-            note="years"
-          />
-          <.stat_tile
-            id="stat-ejection-fraction"
-            label="Median ejection fraction"
-            value={"#{format_number(@summary.median_ejection_fraction)}%"}
-            note="of blood leaving the heart per beat"
-          />
+        <%!-- Validation on the left, headline numbers in a column on the right (tiles first on mobile) --%>
+        <div class="grid gap-6 lg:grid-cols-3 lg:items-start">
+          <div class="lg:col-span-2">
+            <.validation_panel validation={@validation} issues={@streams.issues} />
+          </div>
+
+          <div id="summary" class="order-first grid grid-cols-2 gap-4 lg:order-last lg:grid-cols-1">
+            <.stat_tile id="stat-patients" label="Patients" value={@summary.patients} />
+            <.stat_tile
+              id="stat-deaths"
+              label="Deaths during follow-up"
+              value={@summary.deaths}
+              note={"#{format_number(@summary.mortality_pct, 1)}% of patients"}
+            />
+            <.stat_tile
+              id="stat-age"
+              label="Median age"
+              value={format_number(@summary.median_age)}
+              note="years"
+            />
+            <.stat_tile
+              id="stat-ejection-fraction"
+              label="Median ejection fraction"
+              value={"#{format_number(@summary.median_ejection_fraction)}%"}
+              note="of blood leaving the heart per beat"
+            />
+          </div>
         </div>
 
-        <.validation_panel validation={@validation} issues={@streams.issues} />
-
-        <div class="overflow-hidden rounded-box border border-base-300 bg-base-100">
-          <div class="border-b border-base-300 px-5 py-4">
-            <h2 class="font-semibold">Patients</h2>
-            <p class="text-sm text-base-content/60">One row per patient in the dataset.</p>
-          </div>
-          <div class="overflow-x-auto text-sm tabular-nums">
+        <%!-- ignore_attributes keeps the open/closed state across LiveView re-renders --%>
+        <details
+          id="patients"
+          class="group overflow-hidden rounded-box border border-base-300 bg-base-100"
+          phx-mounted={JS.ignore_attributes(["open"])}
+        >
+          <summary
+            id="patients-toggle"
+            class="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 transition-colors hover:bg-base-200/50 [&::-webkit-details-marker]:hidden"
+          >
+            <div>
+              <h2 class="font-semibold">Patients</h2>
+              <p class="text-sm text-base-content/60">
+                One row per patient in the dataset ({@summary.patients} patients).
+              </p>
+            </div>
+            <span class="flex items-center gap-1.5 text-sm text-base-content/60">
+              <span class="group-open:hidden">Show</span>
+              <span class="hidden group-open:inline">Hide</span>
+              <.icon
+                name="hero-chevron-down-mini"
+                class="size-5 transition-transform duration-200 group-open:rotate-180"
+              />
+            </span>
+          </summary>
+          <div class="overflow-x-auto border-t border-base-300 text-sm tabular-nums">
             <.table id="records" rows={@streams.records}>
               <:col :let={{_id, r}} label="#">{r.id}</:col>
               <:col :let={{_id, r}} label="Age">{format_number(r.age)}</:col>
@@ -87,7 +112,7 @@ defmodule MiniDashboardWeb.DashboardLive do
               </:col>
             </.table>
           </div>
-        </div>
+        </details>
       </section>
     </Layouts.app>
     """
