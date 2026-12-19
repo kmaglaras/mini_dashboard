@@ -7,12 +7,6 @@ config :mini_dashboard, MiniDashboardWeb.Endpoint,
   secret_key_base: "W4xvktlcjDW3Xn0ZFucoQWVQ6VkaS6whZC29ssHDO8OnLZKg8zsilfk3eW8G7dzi",
   server: false
 
-# In test we don't send emails
-config :mini_dashboard, MiniDashboard.Mailer, adapter: Swoosh.Adapters.Test
-
-# Disable swoosh api client as it is only required for production adapters
-config :swoosh, :api_client, false
-
 # Print only warnings and errors during test
 config :logger, level: :warning
 

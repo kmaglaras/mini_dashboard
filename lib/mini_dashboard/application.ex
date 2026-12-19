@@ -8,7 +8,6 @@ defmodule MiniDashboard.Application do
   @impl true
   def start(_type, _args) do
     children = [
-      MiniDashboardWeb.Telemetry,
       {DNSCluster, query: Application.get_env(:mini_dashboard, :dns_cluster_query) || :ignore},
       {Phoenix.PubSub, name: MiniDashboard.PubSub},
       # Start a worker by calling: MiniDashboard.Worker.start_link(arg)
