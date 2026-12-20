@@ -269,7 +269,7 @@ defmodule MiniDashboardWeb.DashboardLive do
                 id="patients"
                 class="overflow-hidden rounded-box border border-base-300 bg-base-100"
               >
-                <%!-- Tighter cells and smaller headers so all 14 columns fit without scrolling --%>
+                <%!-- Tighter cells and smaller headers so all 13 columns fit without scrolling --%>
                 <div class="overflow-x-auto text-sm tabular-nums [&_td]:px-2 [&_td]:text-center [&_th]:px-2 [&_th]:text-center [&_th]:text-xs">
                   <.table
                     id="records"
@@ -277,11 +277,10 @@ defmodule MiniDashboardWeb.DashboardLive do
                     zebra={false}
                     row_class={fn {_id, r} -> outcome_row_class(r) end}
                   >
-                    <:col :let={{_id, r}} label="#">
-                      {r.id}
+                    <:col :let={{_id, r}} label="Age" unit="years">
+                      {format_number(r.age)}
                       <span class="sr-only">{if r.death_event, do: "Died", else: "Survived"}</span>
                     </:col>
-                    <:col :let={{_id, r}} label="Age" unit="years">{format_number(r.age)}</:col>
                     <:col :let={{_id, r}} label="Sex">
                       {if r.sex == :male, do: "Male", else: "Female"}
                     </:col>

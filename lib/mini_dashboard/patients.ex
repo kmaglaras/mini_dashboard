@@ -90,7 +90,7 @@ defmodule MiniDashboard.Patients do
 
         case Validator.validate_row(row) do
           {:ok, parsed} ->
-            record = to_record(parsed, length(records) + 1)
+            record = to_record(parsed)
             {[record | records], issues, MapSet.put(seen, values)}
 
           {:error, problems} ->
@@ -132,9 +132,9 @@ defmodule MiniDashboard.Patients do
      }}
   end
 
-  defp to_record(row, id) do
+  defp to_record(row) do
     %Record{
-      id: id,
+      id: random_id(),
       age: row["age"],
       anaemia: row["anaemia"],
       creatinine_phosphokinase: row["creatinine_phosphokinase"],
@@ -150,6 +150,10 @@ defmodule MiniDashboard.Patients do
       death_event: row["DEATH_EVENT"]
     }
   end
+
+  # A random key that only tells rows apart, so a record can't be traced
+  # back to its position in the source file.
+  defp random_id, do: :crypto.strong_rand_bytes(8) |> Base.encode16(case: :lower)
 
   defp median([]), do: nil
 
