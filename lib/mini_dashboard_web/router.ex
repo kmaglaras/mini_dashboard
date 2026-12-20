@@ -18,7 +18,6 @@ defmodule MiniDashboardWeb.Router do
     pipe_through :browser
 
     live "/", DashboardLive, :index
-    get "/dataset/fhir", DatasetController, :fhir_export
   end
 
   # Other scopes may use custom stacks.

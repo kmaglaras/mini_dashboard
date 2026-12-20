@@ -3,7 +3,7 @@ defmodule MiniDashboardWeb.DashboardLive do
 
   import MiniDashboardWeb.Charts
 
-  alias MiniDashboard.Patients
+  alias MiniDashboard.{FHIR, Patients}
   alias MiniDashboard.Patients.Analysis
 
   @tabs [
@@ -89,6 +89,21 @@ defmodule MiniDashboardWeb.DashboardLive do
   def handle_event("select_tab", %{"tab" => tab}, socket) do
     tab = if tab in Enum.map(@tabs, &elem(&1, 0)), do: tab, else: "overview"
     {:noreply, assign(socket, :tab, tab)}
+  end
+
+  def handle_event("export_fhir", %{"id" => id}, socket) do
+    case Enum.find(socket.assigns.all_records, &(&1.id == id)) do
+      nil ->
+        {:noreply, put_flash(socket, :error, "That patient is no longer available.")}
+
+      record ->
+        {:noreply,
+         push_event(socket, "download", %{
+           filename: "patient_#{String.slice(id, 0, 8)}_fhir_bundle.json",
+           content: FHIR.to_json([record]),
+           mime: "application/fhir+json"
+         })}
+    end
   end
 
   def handle_event("select_lab", %{"lab" => %{"parameter" => name}}, socket) do
@@ -245,16 +260,6 @@ defmodule MiniDashboardWeb.DashboardLive do
                 title="Dataset values"
                 subtitle={"All #{length(@all_records)} patients that passed validation, one row each."}
               >
-                <:actions>
-                  <.link
-                    href={~p"/dataset/fhir"}
-                    id="export-fhir"
-                    download="heart_failure_fhir_bundle.json"
-                    class="inline-flex items-center gap-2 rounded-field border border-base-300 bg-base-100 px-4 py-2 text-sm font-medium transition duration-150 hover:bg-base-200 active:scale-[0.98]"
-                  >
-                    <.icon name="hero-arrow-down-tray-mini" class="size-4" /> Export FHIR Bundle
-                  </.link>
-                </:actions>
               </.section_header>
               <div id="outcome-key" class="flex items-center gap-4 text-xs text-base-content/70">
                 <span>Row colour shows the outcome:</span>
@@ -265,11 +270,29 @@ defmodule MiniDashboardWeb.DashboardLive do
                   <span class="size-3 rounded-sm border border-red-200 bg-red-50/50"></span> Died
                 </span>
               </div>
+              <%!-- Saves the FHIR bundles pushed by the "export_fhir" event as files --%>
+              <div id="fhir-download" phx-hook=".FileDownload" class="hidden"></div>
+              <script :type={Phoenix.LiveView.ColocatedHook} name=".FileDownload">
+                export default {
+                  mounted() {
+                    this.handleEvent("download", ({filename, content, mime}) => {
+                      const url = URL.createObjectURL(new Blob([content], {type: mime}))
+                      const link = document.createElement("a")
+                      link.href = url
+                      link.download = filename
+                      document.body.appendChild(link)
+                      link.click()
+                      link.remove()
+                      URL.revokeObjectURL(url)
+                    })
+                  }
+                }
+              </script>
               <div
                 id="patients"
                 class="overflow-hidden rounded-box border border-base-300 bg-base-100"
               >
-                <%!-- Tighter cells and smaller headers so all 13 columns fit without scrolling --%>
+                <%!-- Tighter cells and smaller headers so all 14 columns fit without scrolling --%>
                 <div class="overflow-x-auto text-sm tabular-nums [&_td]:px-2 [&_td]:text-center [&_th]:px-2 [&_th]:text-center [&_th]:text-xs">
                   <.table
                     id="records"
@@ -304,6 +327,19 @@ defmodule MiniDashboardWeb.DashboardLive do
                     </:col>
                     <:col :let={{_id, r}} label="Smoking"><.yes_no value={r.smoking} /></:col>
                     <:col :let={{_id, r}} label="Follow-up" unit="days">{r.time}</:col>
+                    <:col :let={{_id, r}} label="FHIR">
+                      <button
+                        type="button"
+                        id={"export-fhir-#{r.id}"}
+                        phx-click="export_fhir"
+                        phx-value-id={r.id}
+                        title="Export this patient as a FHIR bundle"
+                        aria-label="Export this patient as a FHIR bundle"
+                        class="inline-flex items-center justify-center rounded-field p-1.5 text-base-content/60 transition duration-150 hover:bg-base-200 hover:text-base-content active:scale-95 phx-click-loading:opacity-50"
+                      >
+                        <.icon name="hero-arrow-down-tray-mini" class="size-4" />
+                      </button>
+                    </:col>
                   </.table>
                 </div>
               </div>
