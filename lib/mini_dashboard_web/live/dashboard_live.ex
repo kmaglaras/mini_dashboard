@@ -247,12 +247,12 @@ defmodule MiniDashboardWeb.DashboardLive do
               >
                 <:actions>
                   <.link
-                    href={~p"/dataset/download"}
-                    id="download-dataset"
-                    download
+                    href={~p"/dataset/fhir"}
+                    id="export-fhir"
+                    download="heart_failure_fhir_bundle.json"
                     class="inline-flex items-center gap-2 rounded-field border border-base-300 bg-base-100 px-4 py-2 text-sm font-medium transition duration-150 hover:bg-base-200 active:scale-[0.98]"
                   >
-                    <.icon name="hero-arrow-down-tray-mini" class="size-4" /> Download Dataset
+                    <.icon name="hero-arrow-down-tray-mini" class="size-4" /> Export FHIR Bundle
                   </.link>
                 </:actions>
               </.section_header>

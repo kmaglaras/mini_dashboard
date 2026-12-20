@@ -1,23 +1,24 @@
 defmodule MiniDashboardWeb.DatasetController do
   use MiniDashboardWeb, :controller
 
-  alias MiniDashboard.Patients
+  alias MiniDashboard.{FHIR, Patients}
 
   @doc """
-  Sends the original dataset CSV file as a download.
+  Sends every patient that passed validation as an HL7 FHIR R4 transaction
+  Bundle (JSON) download.
   """
-  def download(conn, _params) do
-    path = Patients.dataset_path()
+  def fhir_export(conn, _params) do
+    case Patients.load() do
+      {[], %{error: message}} when is_binary(message) ->
+        conn
+        |> put_status(:not_found)
+        |> text(message)
 
-    if File.exists?(path) do
-      send_download(conn, {:file, path},
-        filename: "heart_failure_clinical_records.csv",
-        content_type: "text/csv"
-      )
-    else
-      conn
-      |> put_status(:not_found)
-      |> text("The dataset file was not found.")
+      {records, _report} ->
+        send_download(conn, {:binary, FHIR.to_json(records)},
+          filename: "heart_failure_fhir_bundle.json",
+          content_type: "application/fhir+json"
+        )
     end
   end
 end
