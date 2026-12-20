@@ -8,12 +8,12 @@ defmodule MiniDashboard.Patients.Validator do
   """
 
   # {column, min, max, unit}: bounds are wide on purpose. They catch typos and
-  # unit mistakes (e.g. platelets in k/mL instead of /mL), not unusual patients.
+  # unit mistakes (e.g. platelets in 10^3/µL instead of kiloplatelets/mL), not unusual patients.
   @ranges [
     {"age", 40, 110, "years"},
     {"creatinine_phosphokinase", 1, 100_000, "mcg/L"},
     {"ejection_fraction", 5, 90, "%"},
-    {"platelets", 10_000, 1_500_000, "/mL"},
+    {"platelets", 10_000, 1_500_000, "kiloplatelets/mL"},
     {"serum_creatinine", 0.1, 20, "mg/dL"},
     {"serum_sodium", 100, 180, "mEq/L"},
     {"time", 0, 285, "days"}

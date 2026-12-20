@@ -3,12 +3,52 @@ defmodule MiniDashboard.Patients.Analysis do
   Filtering and aggregate numbers behind the dashboard tabs.
   """
 
+  # Typical adult reference ranges. Labs differ slightly, so these are a guide,
+  # not diagnostic limits. `range` applies to everyone unless `female` gives
+  # a separate range for women (then `range` is the men's range).
   @lab_parameters [
-    {:ejection_fraction, "Ejection fraction", "%", 50, 70},
-    {:creatinine_phosphokinase, "Creatinine phosphokinase (CPK)", "mcg/L", 10, 120},
-    {:platelets, "Platelets", "k/mL", 150, 450},
-    {:serum_creatinine, "Serum creatinine", "mg/dL", 0.6, 1.3},
-    {:serum_sodium, "Serum sodium", "mEq/L", 135, 145}
+    %{
+      field: :ejection_fraction,
+      label: "Ejection fraction",
+      unit: "%",
+      range: {55, 70},
+      source: "American Heart Association",
+      url:
+        "https://www.heart.org/en/health-topics/heart-failure/diagnosing-heart-failure/ejection-fraction-heart-failure-measurement"
+    },
+    %{
+      field: :creatinine_phosphokinase,
+      label: "Creatinine phosphokinase (CPK)",
+      unit: "mcg/L",
+      range: {10, 120},
+      source: "MedlinePlus",
+      url: "https://medlineplus.gov/ency/article/003503.htm"
+    },
+    %{
+      field: :platelets,
+      label: "Platelets",
+      unit: "×10³/µL",
+      range: {150, 400},
+      source: "MedlinePlus",
+      url: "https://medlineplus.gov/ency/article/003647.htm"
+    },
+    %{
+      field: :serum_creatinine,
+      label: "Serum creatinine",
+      unit: "mg/dL",
+      range: {0.7, 1.3},
+      female: {0.5, 0.95},
+      source: "MedlinePlus",
+      url: "https://medlineplus.gov/ency/article/003475.htm"
+    },
+    %{
+      field: :serum_sodium,
+      label: "Serum sodium",
+      unit: "mEq/L",
+      range: {135, 145},
+      source: "MedlinePlus",
+      url: "https://medlineplus.gov/ency/article/003481.htm"
+    }
   ]
 
   @risk_factors [
@@ -82,18 +122,24 @@ defmodule MiniDashboard.Patients.Analysis do
 
   @doc "The lab parameters as `{label, field_name}` pairs, for a select input."
   def lab_parameter_options do
-    for {field, label, _unit, _low, _high} <- @lab_parameters, do: {label, Atom.to_string(field)}
+    for p <- @lab_parameters, do: {p.label, Atom.to_string(p.field)}
   end
 
-  @doc "Looks up a lab parameter by its field name; falls back to the first one."
+  @doc """
+  Looks up a lab parameter by its field name; falls back to the first one.
+  The map holds `:field`, `:label`, `:unit`, `:range` ({low, high}), an
+  optional `:female` range, and the range's `:source` and `:url`.
+  """
   def lab_parameter(name) do
-    Enum.find(@lab_parameters, hd(@lab_parameters), fn {field, _, _, _, _} ->
-      Atom.to_string(field) == name
-    end)
-    |> then(fn {field, label, unit, low, high} ->
-      %{field: field, label: label, unit: unit, low: low, high: high}
-    end)
+    Enum.find(@lab_parameters, hd(@lab_parameters), &(Atom.to_string(&1.field) == name))
   end
+
+  @doc """
+  The reference range `{low, high}` for a sex (`:male`, `:female` or `:all`).
+  For a parameter with a separate women's range, `:all` returns the men's range.
+  """
+  def reference_range(%{female: female}, :female), do: female
+  def reference_range(%{range: range}, _sex), do: range
 
   @doc """
   Summary statistics, normal-range counts and a 10-bin histogram for one lab
@@ -105,9 +151,11 @@ defmodule MiniDashboard.Patients.Analysis do
     all_values = Enum.map(all_records, &lab_value(&1, parameter.field))
     total = length(values)
 
-    below = Enum.count(values, &(&1 < parameter.low))
-    above = Enum.count(values, &(&1 > parameter.high))
-    normal = total - below - above
+    # Each patient is compared with the range for their own sex.
+    positions = Enum.map(records, &range_position(&1, parameter))
+    below = Enum.count(positions, &(&1 == :below))
+    above = Enum.count(positions, &(&1 == :above))
+    within = total - below - above
 
     %{
       count: total,
@@ -116,16 +164,28 @@ defmodule MiniDashboard.Patients.Analysis do
       min: if(values == [], do: nil, else: Enum.min(values)),
       max: if(values == [], do: nil, else: Enum.max(values)),
       ranges: [
-        %{label: "Below normal", count: below, pct: pct(below, total)},
-        %{label: "Normal", count: normal, pct: pct(normal, total)},
-        %{label: "Above normal", count: above, pct: pct(above, total)}
+        %{label: "Below range", count: below, pct: pct(below, total)},
+        %{label: "Within range", count: within, pct: pct(within, total)},
+        %{label: "Above range", count: above, pct: pct(above, total)}
       ],
       histogram: histogram(values, all_values, 10),
       scale: Enum.min_max(all_values, fn -> {0, 1} end)
     }
   end
 
-  # Platelets are stored per mL; show them in thousands per mL.
+  defp range_position(record, parameter) do
+    {low, high} = reference_range(parameter, record.sex)
+    value = lab_value(record, parameter.field)
+
+    cond do
+      value < low -> :below
+      value > high -> :above
+      true -> :within
+    end
+  end
+
+  # The dataset stores platelets in kiloplatelets/mL (e.g. 265000);
+  # dividing by 1000 gives the clinical unit, 10^3/µL (265).
   defp lab_value(record, :platelets), do: record.platelets / 1000
   defp lab_value(record, field), do: Map.fetch!(record, field)
 

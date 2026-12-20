@@ -135,13 +135,16 @@ defmodule MiniDashboardWeb.DashboardLive do
   end
 
   defp assign_lab(socket) do
-    %{filtered: records, all_records: all, lab_parameter: parameter} = socket.assigns
+    %{filtered: records, all_records: all, lab_parameter: parameter, filters: filters} =
+      socket.assigns
+
     stats = Analysis.lab_stats(records, all, parameter)
 
     socket
     |> assign(:lab, stats)
     |> assign(:lab_bars, lab_bars(stats, parameter))
-    |> assign(:lab_band, lab_band(stats, parameter))
+    |> assign(:lab_band, lab_band(stats, Analysis.reference_range(parameter, filters.sex)))
+    |> assign(:lab_sex, filters.sex)
     |> assign(:lab_form, to_form(%{"parameter" => Atom.to_string(parameter.field)}, as: :lab))
   end
 
@@ -163,16 +166,22 @@ defmodule MiniDashboardWeb.DashboardLive do
     end
   end
 
-  # Where the normal range sits on the histogram's x scale, in percent.
-  defp lab_band(%{scale: {lo, hi}}, parameter) when hi > lo do
+  # Where the reference range sits on the histogram's x scale, in percent.
+  defp lab_band(%{scale: {lo, hi}}, {low, high}) when hi > lo do
     to_pct = fn v -> (min(max(v, lo), hi) - lo) / (hi - lo) * 100 end
-    from = to_pct.(parameter.low)
-    to = to_pct.(parameter.high)
+    from = to_pct.(low)
+    to = to_pct.(high)
 
-    if to > from, do: %{from_pct: from, to_pct: to, label: "Normal"}, else: nil
+    # Narrow bands skip the label so it doesn't cover the bar counts;
+    # the caption above the chart explains the shading either way.
+    label = if to - from >= 20, do: "Reference range"
+
+    if to > from, do: %{from_pct: from, to_pct: to, label: label}, else: nil
   end
 
-  defp lab_band(_stats, _parameter), do: nil
+  defp lab_band(_stats, _range), do: nil
+
+  defp range_text({low, high}, unit), do: "#{format_number(low)}–#{format_number(high)} #{unit}"
 
   defp round_label(value) when value >= 10, do: Integer.to_string(round(value))
   defp round_label(value), do: format_number(value * 1.0, 1)
@@ -317,7 +326,7 @@ defmodule MiniDashboardWeb.DashboardLive do
                       {r.serum_sodium}
                     </:col>
                     <:col :let={{_id, r}} label="CPK" unit="mcg/L">{r.creatinine_phosphokinase}</:col>
-                    <:col :let={{_id, r}} label="Platelets" unit="k/mL">
+                    <:col :let={{_id, r}} label="Platelets" unit="×10³/µL">
                       {round(r.platelets / 1000)}
                     </:col>
                     <:col :let={{_id, r}} label="Anaemia"><.yes_no value={r.anaemia} /></:col>
@@ -456,6 +465,7 @@ defmodule MiniDashboardWeb.DashboardLive do
                         parameter={@lab_parameter}
                         bars={@lab_bars}
                         band={@lab_band}
+                        sex={@lab_sex}
                       />
                     <% @tab == "outcome" -> %>
                       <.outcome_tab outcome={@outcome} comparison={@comparison} />
@@ -525,6 +535,7 @@ defmodule MiniDashboardWeb.DashboardLive do
   attr :parameter, :map, required: true
   attr :bars, :list, required: true
   attr :band, :map, default: nil
+  attr :sex, :atom, default: :all
 
   defp lab_tab(assigns) do
     assigns = assign(assigns, :options, Analysis.lab_parameter_options())
@@ -538,10 +549,28 @@ defmodule MiniDashboardWeb.DashboardLive do
       <div class="grid gap-8 lg:grid-cols-5">
         <div class="lg:col-span-3">
           <h3 class="font-medium">{@parameter.label} distribution</h3>
-          <p class="mb-4 text-sm text-base-content/60">
-            Patients per range, in {@parameter.unit}. The shaded area is the normal range ({format_number(
-              @parameter.low
-            )}–{format_number(@parameter.high)} {@parameter.unit}).
+          <p id="lab-reference" class="mb-4 text-sm text-base-content/60">
+            Patients per range, in {@parameter.unit}. The shaded area is the typical adult reference range
+            <%= if Map.has_key?(@parameter, :female) do %>
+              for {if @sex == :female, do: "women", else: "men"} ({range_text(
+                Analysis.reference_range(@parameter, @sex),
+                @parameter.unit
+              )}; {if @sex == :female, do: "men", else: "women"} {range_text(
+                Analysis.reference_range(@parameter, if(@sex == :female, do: :male, else: :female)),
+                @parameter.unit
+              )}). Each patient is compared with the range for their sex.
+            <% else %>
+              ({range_text(@parameter.range, @parameter.unit)}).
+            <% end %>
+            Source:
+            <a
+              href={@parameter.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="underline decoration-base-content/30 underline-offset-2 transition-colors hover:text-base-content"
+            >
+              {@parameter.source}
+            </a>
           </p>
           <.column_chart id="lab-chart" bars={@bars} band={@band} />
         </div>
@@ -564,7 +593,7 @@ defmodule MiniDashboardWeb.DashboardLive do
             </div>
           </dl>
           <div>
-            <h3 class="font-medium">Compared with the normal range</h3>
+            <h3 class="font-medium">Compared with the reference range</h3>
             <p class="mb-4 text-sm text-base-content/60">Share of patients</p>
             <.bar_list id="lab-ranges" rows={@lab.ranges} />
           </div>

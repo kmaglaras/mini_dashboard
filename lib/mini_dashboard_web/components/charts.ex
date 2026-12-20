@@ -30,7 +30,10 @@ defmodule MiniDashboardWeb.Charts do
           class="absolute inset-y-0 rounded-sm bg-success/10"
           style={"left: #{@band.from_pct}%; width: #{@band.to_pct - @band.from_pct}%"}
         >
-          <span class="absolute left-1 top-1 text-[10px] font-medium text-base-content/60">
+          <span
+            :if={@band.label}
+            class="absolute left-1 top-1 text-[10px] font-medium text-base-content/60"
+          >
             {@band.label}
           </span>
         </div>
