@@ -748,11 +748,11 @@ defmodule MiniDashboardWeb.DashboardLive do
 
   attr :value, :boolean, required: true
 
-  # check.png for yes, cancel.png for no (in priv/static); alt text keeps it readable for screen readers.
+  # check.png for yes, cancel.png for no (in priv/static/images); alt text keeps it readable for screen readers.
   defp yes_no(assigns) do
     ~H"""
-    <img :if={@value} src={~p"/check.png"} alt="Yes" title="Yes" class="mx-auto size-5" />
-    <img :if={!@value} src={~p"/cancel.png"} alt="No" title="No" class="mx-auto size-5" />
+    <img :if={@value} src={~p"/images/check.png"} alt="Yes" title="Yes" class="mx-auto size-5" />
+    <img :if={!@value} src={~p"/images/cancel.png"} alt="No" title="No" class="mx-auto size-5" />
     """
   end
 end
