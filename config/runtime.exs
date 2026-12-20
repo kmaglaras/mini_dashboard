@@ -16,6 +16,31 @@ import Config
 #
 # Alternatively, you can use `mix phx.gen.release` to generate a `bin/server`
 # script that automatically sets the env var above.
+# In development, load variables from the project's .env file (the same
+# file Docker Compose reads), so `mix phx.server` uses the same PORT.
+# Variables already set in the shell take precedence over .env.
+env_file = Path.expand("../.env", __DIR__)
+
+if config_env() == :dev and File.exists?(env_file) do
+  env_file
+  |> File.read!()
+  |> String.split(~r/\R/)
+  |> Enum.map(&String.trim/1)
+  |> Enum.reject(&(&1 == "" or String.starts_with?(&1, "#")))
+  |> Enum.each(fn line ->
+    case String.split(line, "=", parts: 2) do
+      [key, value] ->
+        key = key |> String.trim() |> String.replace_prefix("export ", "")
+        value = value |> String.trim() |> String.trim("\"") |> String.trim("'")
+
+        if System.get_env(key) == nil, do: System.put_env(key, value)
+
+      _ ->
+        :ok
+    end
+  end)
+end
+
 if System.get_env("PHX_SERVER") do
   config :mini_dashboard, MiniDashboardWeb.Endpoint, server: true
 end
