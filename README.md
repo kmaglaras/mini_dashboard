@@ -12,14 +12,6 @@ To start your Phoenix server:
 
 Now you can visit `localhost:<PORT>` (the `PORT` set in `.env`, e.g. [`localhost:4000`](http://localhost:4000)) from your browser.
 
-# Docker
-
-You can run the dockerized application by using `docker compose up --build -d`
-
-or rebuild the image with `docker compose build --pull && docker compose up -d` if changes were made.
-
-Now you can visit `localhost:<PORT>` (the `PORT` set in `.env`, e.g. [`localhost:4000`](http://localhost:4000)) from your browser.
-
 ## Tool Versions
 
 `.tool-versions` can be used with asdf to install the plugins.
@@ -27,6 +19,14 @@ Now you can visit `localhost:<PORT>` (the `PORT` set in `.env`, e.g. [`localhost
 Just run `asdf install` with no other arguments in the parent directory.
 
 Learn more about asdf at: [`https://asdf-vm.com/`](https://asdf-vm.com/)
+
+# Docker
+
+You can run the dockerized application by using `docker compose up --build -d`
+
+or rebuild the image with `docker compose build --pull && docker compose up -d` if changes were made.
+
+Now you can visit `localhost:<PORT>` (the `PORT` set in `.env`, e.g. [`localhost:4000`](http://localhost:4000)) from your browser.
 
 ## Learn more
 
