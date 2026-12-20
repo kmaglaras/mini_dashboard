@@ -4,9 +4,9 @@ services:
     image: mini_dashboard:latest
     container_name: mini_digital_health_dashboard
     ports:
-      - '127.0.0.1:${PORT}:4000'
+      - '127.0.0.1:${PORT}:${PORT}'
     environment:
-      PORT: '4000'
+      PORT: ${PORT}
       PHX_HOST: '${PHX_HOST}'
       SECRET_KEY_BASE: '${SECRET_KEY_BASE:?Set SECRET_KEY_BASE in .env (generate with: mix phx.gen.secret)}'
     restart: unless-stopped
